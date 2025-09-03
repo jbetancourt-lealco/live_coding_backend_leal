@@ -26,7 +26,7 @@ go run main.go test_cases.go
 ├── main.go                    # Código base con estructura
 ├── test_cases.go             # Casos de prueba
 ├── INSTRUCCIONES_PRUEBA_TECNICA.md  # Instrucciones detalladas
-├── SOLUCION_EJEMPLO.md       # Ejemplo de implementación
+├── .gitignore                # Archivos a ignorar en Git
 └── README.md                 # Este archivo
 ```
 
@@ -38,6 +38,11 @@ Para ejecutar los casos de prueba, descomenta las líneas en `main.go`:
 // Descomenta estas líneas en main() para ejecutar tests
 testCases := NewTestCases(service)
 testCases.RunAllTests(ctx)
+```
+
+O ejecuta directamente:
+```bash
+go run main.go test_cases.go
 ```
 
 ## 🎯 Funciones a Implementar
@@ -70,8 +75,30 @@ El sistema incluye:
 - Usa `sync.RWMutex` para evitar condiciones de carrera
 - Implementa `Lock()` para operaciones de escritura críticas
 - Implementa `RLock()` para operaciones de lectura concurrente
-- Convierte fechas a zona horaria del hotel
+- Convierte fechas a zona horaria del hotel con `time.LoadLocation()`
 - Maneja errores de concurrencia apropiadamente
+- Verifica conflictos de fechas antes de crear reservas
+
+## 📚 Cómo Usar Este Repositorio
+
+### Para Evaluadores:
+1. Clona el repositorio
+2. Entrega `main.go` y `test_cases.go` al candidato
+3. Proporciona las instrucciones en `INSTRUCCIONES_PRUEBA_TECNICA.md`
+4. Evalúa la implementación según los criterios establecidos
+
+### Para Candidatos:
+1. Lee las instrucciones detalladas en `INSTRUCCIONES_PRUEBA_TECNICA.md`
+2. Implementa las funciones marcadas con `TODO`
+3. Ejecuta los casos de prueba para validar tu implementación
+4. Enfócate en concurrencia y manejo de zonas horarias
+
+## 🎯 Criterios de Evaluación
+
+- **Funcionalidad (40%)**: Implementación correcta de todas las funciones
+- **Concurrencia (30%)**: Uso correcto de mutexes y prevención de condiciones de carrera
+- **Zonas Horarias (20%)**: Conversión correcta de fechas y cálculos
+- **Código Limpio (10%)**: Código legible y manejo de errores
 
 ---
 
