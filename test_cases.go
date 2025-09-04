@@ -24,9 +24,9 @@ func (tc *TestCases) RunAllTests(ctx context.Context) {
 
 	tc.TestBasicReservation(ctx)
 	tc.TestConcurrentReservations(ctx)
+	tc.TestReservationCodes(ctx)
 	tc.TestTimezoneHandling(ctx)
-	tc.TestDateRangeQuery(ctx)
-	tc.TestCancellationRules(ctx)
+	tc.TestSeedGeneration(ctx)
 
 	fmt.Println("✅ Todos los casos de prueba completados")
 }
@@ -50,7 +50,19 @@ func (tc *TestCases) TestBasicReservation(ctx context.Context) {
 		return
 	}
 
-	fmt.Printf("✅ Reserva creada: ID=%d, Precio=%d centavos\n", reservation.ID, reservation.TotalPrice)
+	if reservation.ReservationCode == "" || reservation.ReservationCode == "NOT_IMPLEMENTED" {
+		log.Printf("❌ Código de reserva no implementado o vacío: %s", reservation.ReservationCode)
+		return
+	}
+
+	// Verificar formato del código (8 caracteres hexadecimales)
+	if len(reservation.ReservationCode) != 8 {
+		log.Printf("❌ Código de reserva debe tener 8 caracteres: %s", reservation.ReservationCode)
+		return
+	}
+
+	fmt.Printf("✅ Reserva creada: ID=%d, Código=%s, Precio=%d centavos\n",
+		reservation.ID, reservation.ReservationCode, reservation.TotalPrice)
 }
 
 // TestConcurrentReservations prueba reservas concurrentes
@@ -94,25 +106,61 @@ func (tc *TestCases) TestConcurrentReservations(ctx context.Context) {
 	}
 }
 
+// TestReservationCodes prueba la generación de códigos hash únicos
+func (tc *TestCases) TestReservationCodes(ctx context.Context) {
+	fmt.Println("\n🎫 Test 3: Códigos Hash Únicos")
+
+	// Limpiar reservas existentes para la habitación 1
+	tc.cleanupReservations(ctx, 1)
+
+	// Crear varias reservas y verificar que los códigos son únicos
+	var codes []string
+	for i := 0; i < 5; i++ {
+		checkIn := time.Date(2024, 12, 20+i, 15, 0, 0, 0, time.UTC)
+		checkOut := time.Date(2024, 12, 22+i, 11, 0, 0, 0, time.UTC)
+
+		reservation, err := tc.service.CreateReservation(ctx, 1, fmt.Sprintf("Guest_%d", i), checkIn, checkOut)
+		if err != nil {
+			log.Printf("❌ Error creando reserva %d: %v", i, err)
+			continue
+		}
+
+		// Verificar que el código no es "NOT_IMPLEMENTED"
+		if reservation.ReservationCode == "NOT_IMPLEMENTED" {
+			log.Printf("❌ Código de reserva no implementado: %s", reservation.ReservationCode)
+			return
+		}
+
+		// Verificar formato del código (8 caracteres hexadecimales)
+		if len(reservation.ReservationCode) != 8 {
+			log.Printf("❌ Código de reserva debe tener 8 caracteres: %s", reservation.ReservationCode)
+			return
+		}
+
+		codes = append(codes, reservation.ReservationCode)
+	}
+
+	// Verificar que todos los códigos son únicos
+	codeMap := make(map[string]bool)
+	for _, code := range codes {
+		if codeMap[code] {
+			log.Printf("❌ Código duplicado encontrado: %s", code)
+			return
+		}
+		codeMap[code] = true
+	}
+
+	fmt.Printf("✅ Todos los códigos hash son únicos: %v\n", codes)
+}
+
 // TestTimezoneHandling prueba el manejo de zonas horarias
 func (tc *TestCases) TestTimezoneHandling(ctx context.Context) {
-	fmt.Println("\n🌍 Test 3: Manejo de Zonas Horarias")
+	fmt.Println("\n🌍 Test 4: Manejo de Zonas Horarias")
 
-	// Probar con hotel de Tokyo (Asia/Tokyo)
-	timezone, err := tc.service.GetHotelTimezone(ctx, 2)
-	if err != nil {
-		log.Printf("❌ Error obteniendo zona horaria: %v", err)
-		return
-	}
+	// Limpiar reservas existentes para la habitación 3
+	tc.cleanupReservations(ctx, 3)
 
-	if timezone != "Asia/Tokyo" {
-		log.Printf("❌ Zona horaria incorrecta: %s (esperado: Asia/Tokyo)", timezone)
-		return
-	}
-
-	fmt.Printf("✅ Zona horaria correcta: %s\n", timezone)
-
-	// Probar reserva con conversión de zona horaria
+	// Probar reserva en hotel de Tokyo (Asia/Tokyo)
 	checkIn := time.Date(2024, 12, 31, 20, 0, 0, 0, time.UTC) // 20:00 UTC
 	checkOut := time.Date(2025, 1, 3, 10, 0, 0, 0, time.UTC)  // 10:00 UTC
 
@@ -122,84 +170,44 @@ func (tc *TestCases) TestTimezoneHandling(ctx context.Context) {
 		return
 	}
 
-	fmt.Printf("✅ Reserva con zona horaria creada: ID=%d\n", reservation.ID)
+	// Verificar que las fechas se convirtieron correctamente
+	// Tokyo está UTC+9, entonces 20:00 UTC = 05:00+1 día en Tokyo
+	if reservation.CheckIn.Hour() != 5 {
+		log.Printf("❌ Conversión de zona horaria incorrecta: %s (esperado: 05:00)",
+			reservation.CheckIn.Format("15:04"))
+		return
+	}
+
+	// Verificar que el código de reserva está implementado
+	if reservation.ReservationCode == "NOT_IMPLEMENTED" {
+		log.Printf("❌ Código de reserva no implementado: %s", reservation.ReservationCode)
+		return
+	}
+
+	fmt.Printf("✅ Conversión de zona horaria correcta: %s -> %s\n",
+		checkIn.Format("2006-01-02 15:04 UTC"),
+		reservation.CheckIn.Format("2006-01-02 15:04 UTC"))
 }
 
-// TestDateRangeQuery prueba la consulta por rango de fechas
-func (tc *TestCases) TestDateRangeQuery(ctx context.Context) {
-	fmt.Println("\n📅 Test 4: Consulta por Rango de Fechas")
+// TestSeedGeneration prueba la generación de semilla única
+func (tc *TestCases) TestSeedGeneration(ctx context.Context) {
+	fmt.Println("\n🌱 Test 5: Generación de Semilla")
 
-	// Crear algunas reservas de prueba
-	roomID := 1
-	baseDate := time.Date(2024, 12, 20, 0, 0, 0, 0, time.UTC)
-
-	// Reserva 1: 20-22 dic
-	checkIn1 := baseDate.AddDate(0, 0, 0)
-	checkOut1 := baseDate.AddDate(0, 0, 2)
-	tc.service.CreateReservation(ctx, roomID, "Guest 1", checkIn1, checkOut1)
-
-	// Reserva 2: 25-27 dic
-	checkIn2 := baseDate.AddDate(0, 0, 5)
-	checkOut2 := baseDate.AddDate(0, 0, 7)
-	tc.service.CreateReservation(ctx, roomID, "Guest 2", checkIn2, checkOut2)
-
-	// Consultar reservas del 20-30 de diciembre
-	start := baseDate
-	end := baseDate.AddDate(0, 0, 10)
-
-	reservations, err := tc.service.GetReservationsByDateRange(ctx, roomID, start, end)
-	if err != nil {
-		log.Printf("❌ Error en consulta por rango: %v", err)
+	// Verificar que la semilla no está en 0 (valor por defecto)
+	if tc.service.seed == 0 {
+		log.Printf("❌ Semilla no implementada: %d (debería ser diferente de 0)", tc.service.seed)
 		return
 	}
 
-	if len(reservations) >= 2 {
-		fmt.Printf("✅ Consulta por rango exitosa: %d reservas encontradas\n", len(reservations))
-	} else {
-		fmt.Printf("❌ Consulta por rango falló: %d reservas encontradas (esperado: >=2)\n", len(reservations))
-	}
-}
-
-// TestCancellationRules prueba las reglas de cancelación
-func (tc *TestCases) TestCancellationRules(ctx context.Context) {
-	fmt.Println("\n❌ Test 5: Reglas de Cancelación")
-
-	// Crear una reserva para mañana (debe ser cancelable)
-	checkIn := time.Now().AddDate(0, 0, 1)
-	checkOut := checkIn.AddDate(0, 0, 2)
-
-	reservation, err := tc.service.CreateReservation(ctx, 4, "Cancelable Guest", checkIn, checkOut)
-	if err != nil {
-		log.Printf("❌ Error creando reserva para cancelación: %v", err)
+	// Crear dos servicios diferentes y verificar que tienen semillas diferentes
+	service2 := NewReservationService()
+	if tc.service.seed == service2.seed {
+		log.Printf("❌ Semillas idénticas: %d (deberían ser diferentes)", tc.service.seed)
 		return
 	}
 
-	// Intentar cancelar
-	err = tc.service.CancelReservation(ctx, reservation.ID)
-	if err != nil {
-		log.Printf("❌ Error cancelando reserva: %v", err)
-		return
-	}
-
-	fmt.Printf("✅ Cancelación exitosa: Reserva %d cancelada\n", reservation.ID)
-
-	// Crear una reserva para hoy (no debe ser cancelable)
-	checkInToday := time.Now()
-	checkOutToday := checkInToday.AddDate(0, 0, 1)
-
-	reservationToday, err := tc.service.CreateReservation(ctx, 4, "Non-cancelable Guest", checkInToday, checkOutToday)
-	if err != nil {
-		log.Printf("❌ Error creando reserva no cancelable: %v", err)
-		return
-	}
-
-	// Intentar cancelar (debe fallar)
-	err = tc.service.CancelReservation(ctx, reservationToday.ID)
-	if err != nil {
-		fmt.Printf("✅ Cancelación bloqueada correctamente: %v\n", err)
-	} else {
-		fmt.Printf("❌ Cancelación debería haber fallado para reserva de hoy\n")
-	}
+	fmt.Printf("✅ Semilla implementada correctamente: %d\n", tc.service.seed)
+	fmt.Printf("✅ Semillas únicas entre servicios: %d vs %d\n", tc.service.seed, service2.seed)
 }
 
 // cleanupReservations limpia las reservas de una habitación específica

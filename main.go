@@ -27,14 +27,15 @@ type Room struct {
 
 // Reservation representa una reserva
 type Reservation struct {
-	ID         int       `json:"id"`
-	RoomID     int       `json:"room_id"`
-	GuestName  string    `json:"guest_name"`
-	CheckIn    time.Time `json:"check_in"`
-	CheckOut   time.Time `json:"check_out"`
-	TotalPrice int       `json:"total_price"`
-	Status     string    `json:"status"` // "confirmed", "cancelled"
-	CreatedAt  time.Time `json:"created_at"`
+	ID              int       `json:"id"`
+	RoomID          int       `json:"room_id"`
+	GuestName       string    `json:"guest_name"`
+	CheckIn         time.Time `json:"check_in"`
+	CheckOut        time.Time `json:"check_out"`
+	TotalPrice      int       `json:"total_price"`
+	Status          string    `json:"status"`           // "confirmed", "cancelled"
+	ReservationCode string    `json:"reservation_code"` // Código único de reserva
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 // ReservationService maneja las operaciones de reservas
@@ -42,17 +43,24 @@ type ReservationService struct {
 	hotels       map[int]*Hotel
 	rooms        map[int]*Room
 	reservations map[int]*Reservation
+	usedCodes    map[string]bool // Códigos de reserva ya utilizados
 	nextResID    int
 	mutex        sync.RWMutex
+	seed         int64 // Semilla para generación de códigos hash
 }
 
 // NewReservationService crea una nueva instancia del servicio
 func NewReservationService() *ReservationService {
+	// TODO: Implementar generación de semilla única para códigos hash
+	seed := int64(0)
+
 	service := &ReservationService{
 		hotels:       make(map[int]*Hotel),
 		rooms:        make(map[int]*Room),
 		reservations: make(map[int]*Reservation),
+		usedCodes:    make(map[string]bool),
 		nextResID:    1,
+		seed:         seed,
 	}
 
 	// Inicializar datos de prueba
@@ -64,60 +72,26 @@ func NewReservationService() *ReservationService {
 // CreateReservation crea una nueva reserva con validaciones de concurrencia
 func (rs *ReservationService) CreateReservation(ctx context.Context, roomID int, guestName string, checkIn, checkOut time.Time) (*Reservation, error) {
 	// TODO: Implementar lógica de reserva con concurrencia
-	// 1. Verificar que la habitación existe
-	// 2. Verificar que no hay conflictos de fechas (concurrencia)
-	// 3. Calcular precio total considerando zona horaria del hotel
-	// 4. Crear la reserva de forma atómica
-	// 5. Manejar errores de concurrencia apropiadamente
-	//
-	// Pistas:
-	// - Usar rs.mutex.Lock() para operaciones críticas
-	// - Verificar conflictos con otras reservas existentes
-	// - Convertir fechas a zona horaria del hotel
-	// - Calcular precio por noche
+	// - Verificar que la habitación existe
+	// - Verificar que no hay conflictos de fechas
+	// - Calcular precio total considerando zona horaria del hotel
+	// - Generar código de reserva único
+	// - Crear la reserva de forma atómica
 
 	return nil, fmt.Errorf("not implemented")
 }
 
-// GetReservationsByDateRange obtiene reservas en un rango de fechas
-func (rs *ReservationService) GetReservationsByDateRange(ctx context.Context, roomID int, start, end time.Time) ([]Reservation, error) {
-	// TODO: Implementar consulta de reservas
-	// Considerar zona horaria del hotel para las consultas
-	//
-	// Pistas:
-	// - Usar rs.mutex.RLock() para lectura concurrente
-	// - Filtrar reservas por roomID y rango de fechas
-	// - Convertir fechas a zona horaria del hotel
-	// - Retornar solo reservas confirmadas
+// generateReservationCodeHash genera un código de reserva único usando hash
+func (rs *ReservationService) generateReservationCodeHash(guestName string, checkIn time.Time) string {
+	// TODO: Implementar generación de código hash único
+	// - Usar SHA256 para generar hash
+	// - Combinar guestName, checkIn y una semilla
+	// - Tomar los primeros 8 caracteres del hash
+	// - Verificar que no existe en rs.usedCodes
+	// - Si existe, agregar timestamp y volver a hashear
+	// - Formato: 8 caracteres hexadecimales
 
-	return nil, fmt.Errorf("not implemented")
-}
-
-// CancelReservation cancela una reserva existente
-func (rs *ReservationService) CancelReservation(ctx context.Context, reservationID int) error {
-	// TODO: Implementar cancelación con concurrencia
-	// Verificar que la reserva puede ser cancelada (reglas de negocio)
-	//
-	// Pistas:
-	// - Usar rs.mutex.Lock() para operaciones críticas
-	// - Verificar que la reserva existe y está confirmada
-	// - Aplicar regla de 24 horas antes del check-in
-	// - Actualizar status a "cancelled"
-
-	return fmt.Errorf("not implemented")
-}
-
-// GetHotelTimezone obtiene la zona horaria de un hotel
-func (rs *ReservationService) GetHotelTimezone(ctx context.Context, hotelID int) (string, error) {
-	// TODO: Implementar consulta de zona horaria
-	//
-	// Pistas:
-	// - Los hoteles son inmutables, pero usar RLock() es buena práctica
-	// - Buscar hotel por ID en rs.hotels
-	// - Retornar timezone del hotel
-	// - Manejar caso cuando hotel no existe
-
-	return "", fmt.Errorf("not implemented")
+	return "NOT_IMPLEMENTED"
 }
 
 // SimulateConcurrentReservations simula múltiples reservas concurrentes

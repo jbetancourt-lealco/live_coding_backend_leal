@@ -15,13 +15,14 @@ Eres el desarrollador backend de un sistema de reservas de hoteles internacional
 - Datos en memoria: Hoteles en Madrid, Tokyo y New York
 - Hoteles con diferentes zonas horarias: Europe/Madrid, Asia/Tokyo, America/New_York
 
-## 🎯 Tareas a Implementar
+## 🎯 Tareas a Implementar (3 Funciones)
 
-### 1. **CreateReservation** (8 minutos)
+### 1. **CreateReservation** (15 minutos) - CONCURRENCIA + ZONAS HORARIAS + CÓDIGOS HASH
 Implementar la lógica de creación de reservas con:
 - ✅ Validación de existencia de habitación
 - ✅ Verificación de conflictos de fechas (concurrencia)
 - ✅ Cálculo de precio total considerando zona horaria del hotel
+- ✅ Generación de código hash único con semilla
 - ✅ Operación atómica con mutex para evitar condiciones de carrera
 - ✅ Manejo apropiado de errores de concurrencia
 
@@ -29,30 +30,26 @@ Implementar la lógica de creación de reservas con:
 - No se pueden hacer reservas superpuestas para la misma habitación
 - El precio se calcula por noche en la zona horaria del hotel
 - Las fechas de check-in/check-out deben estar en la zona horaria del hotel
+- Cada reserva debe tener un código hash único de 8 caracteres hexadecimales
 - Usar `rs.mutex.Lock()` para operaciones críticas
 
-### 2. **GetReservationsByDateRange** (4 minutos)
-Implementar consulta de reservas:
-- ✅ Filtrar por habitación y rango de fechas
-- ✅ Considerar zona horaria del hotel para las consultas
-- ✅ Retornar solo reservas confirmadas
-- ✅ Usar `rs.mutex.RLock()` para lectura concurrente
+### 2. **generateReservationCodeHash** (5 minutos) - CÓDIGOS HASH CON SEMILLA
+Implementar generación de códigos hash únicos:
+- ✅ Usar SHA256 para generar hash
+- ✅ Combinar: guestName + checkIn + rs.seed
+- ✅ Tomar los primeros 8 caracteres del hash
+- ✅ Verificar que no existe en `rs.usedCodes`
+- ✅ Si existe, agregar timestamp y volver a hashear
+- ✅ Formato: 8 caracteres hexadecimales (0-9, a-f)
 
-### 3. **CancelReservation** (4 minutos)
-Implementar cancelación de reservas:
-- ✅ Verificar que la reserva existe y está confirmada
-- ✅ Aplicar reglas de cancelación (solo se puede cancelar hasta 24h antes del check-in)
-- ✅ Usar `rs.mutex.Lock()` para operaciones críticas
+### 3. **Generación de Semilla** (Bonus) - SEMILLA ÚNICA
+Implementar generación de semilla única en `NewReservationService()`:
+- ✅ La semilla actualmente está en 0 (seed := int64(0))
+- ✅ Crear una semilla que garantice códigos únicos
+- ✅ La semilla debe ser consistente durante la ejecución
+- ✅ Reemplazar el valor 0 con una implementación apropiada
 
-### 4. **GetHotelTimezone** (2 minutos)
-Implementar consulta de zona horaria:
-- ✅ Obtener zona horaria de un hotel por ID
-- ✅ Manejar errores si el hotel no existe
-- ✅ Usar `rs.mutex.RLock()` para consistencia (opcional, hoteles son inmutables)
-
-### 5. **Bonus: Manejo de Concurrencia** (2 minutos)
-- ✅ Asegurar que el test `SimulateConcurrentReservations` funcione correctamente
-- ✅ Solo una reserva debe ser exitosa cuando múltiples usuarios intentan reservar la misma habitación en las mismas fechas
+**Nota:** Solo estas 3 funciones necesitan implementación. El resto del código ya está listo.
 
 ## 🧪 Casos de Prueba
 
@@ -70,10 +67,23 @@ service.SimulateConcurrentReservations(ctx, 1, 5)
 // Solo una debe ser exitosa
 ```
 
-### Caso 3: Zona Horaria
+### Caso 3: Códigos Hash Únicos
+```go
+// Crear múltiples reservas y verificar códigos hash únicos
+reservation1, _ := service.CreateReservation(ctx, 1, "Guest 1", checkIn, checkOut)
+reservation2, _ := service.CreateReservation(ctx, 1, "Guest 2", checkIn2, checkOut2)
+// reservation1.ReservationCode != reservation2.ReservationCode
+// Formato: "a1b2c3d4" (8 caracteres hexadecimales)
+```
+
+
+
+### Caso 4: Zonas Horarias
 ```go
 // Reserva en hotel de Tokyo (Asia/Tokyo)
 // Las fechas deben convertirse correctamente a la zona horaria del hotel
+checkIn := time.Date(2024, 12, 31, 20, 0, 0, 0, time.UTC) // 20:00 UTC
+// Debe convertirse a 05:00 UTC+1 (14:00 Tokyo time)
 ```
 
 ## 🔧 Configuración del Proyecto
@@ -85,26 +95,31 @@ El proyecto usa datos en memoria, no requiere configuración de base de datos.
 - **Hoteles**: Almacenados en `rs.hotels` (map[int]*Hotel)
 - **Habitaciones**: Almacenados en `rs.rooms` (map[int]*Room)  
 - **Reservas**: Almacenados en `rs.reservations` (map[int]*Reservation)
+- **Códigos Usados**: Almacenados en `rs.usedCodes` (map[string]bool)
+- **Semilla**: `rs.seed` para generación de códigos hash únicos
 - **Concurrencia**: Manejada con `sync.RWMutex`
 
 ## 📊 Criterios de Evaluación
 
-### ✅ Funcionalidad (40%)
-- Implementación correcta de todas las funciones
-- Manejo apropiado de errores
-- Lógica de negocio correcta
+### ✅ CreateReservation (60%)
+- Implementación correcta de la lógica de reservas
+- Manejo de concurrencia con mutexes
+- Conversión correcta de zonas horarias
+- Cálculo de precios por noche
+- Manejo de conflictos de fechas
 
-### ✅ Concurrencia (30%)
-- Uso correcto de mutexes (Lock/RLock)
-- Prevención de condiciones de carrera
-- Manejo de conflictos de concurrencia
+### ✅ generateReservationCodeHash (30%)
+- Generación de códigos hash únicos con semilla
+- Uso correcto de SHA256
+- Verificación de unicidad
+- Manejo de colisiones
 
-### ✅ Zonas Horarias (20%)
-- Conversión correcta de fechas
-- Cálculos de precio en zona horaria del hotel
-- Consultas considerando zona horaria
+### ✅ Generación de Semilla (10%)
+- Implementación de semilla única
+- Consistencia durante la ejecución
+- No revelar implementación específica
 
-### ✅ Código Limpio (10%)
+### ✅ Código Limpio (Bonus)
 - Código legible y bien estructurado
 - Comentarios apropiados
 - Manejo de errores consistente
@@ -132,6 +147,10 @@ El proyecto usa datos en memoria, no requiere configuración de base de datos.
 - Usa `rs.mutex.RLock()` para operaciones de lectura concurrente
 - Las secciones críticas deben ser lo más cortas posible
 - Maneja los errores de concurrencia con mensajes descriptivos
+- Para códigos hash: usa `crypto/sha256` y combina guestName + checkIn + rs.seed
+- Formato de código: 8 caracteres hexadecimales (0-9, a-f)
+- Si el hash existe, agrega timestamp y vuelve a hashear
+- **Semilla**: Actualmente está en 0, necesitas implementar una generación única
 
 ## ❓ Preguntas Frecuentes
 
@@ -143,6 +162,9 @@ A: Enfócate en implementar `CreateReservation` completamente, es la parte más 
 
 **Q: ¿Cómo manejo las zonas horarias?**
 A: Usa `time.LoadLocation()` y `time.Time.In()` para convertir fechas.
+
+**Q: ¿Qué pasa con la semilla que está en 0?**
+A: Necesitas implementar una generación de semilla única. Piensa en qué valor garantizaría códigos únicos.
 
 ---
 

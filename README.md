@@ -45,12 +45,20 @@ O ejecuta directamente:
 go run main.go test_cases.go
 ```
 
-## 🎯 Funciones a Implementar
+## 🎯 Funciones a Implementar (3 Funciones)
 
-1. **CreateReservation** - Crear reservas con concurrencia
-2. **GetReservationsByDateRange** - Consultar reservas por fechas
-3. **CancelReservation** - Cancelar reservas con reglas de negocio
-4. **GetHotelTimezone** - Obtener zona horaria del hotel
+1. **CreateReservation** - Crear reservas con concurrencia, zonas horarias y códigos hash
+2. **generateReservationCodeHash** - Generar códigos hash únicos con semilla
+3. **Generación de Semilla** - Implementar semilla única en NewReservationService() (actualmente en 0)
+
+**Nota:** Solo estas 3 funciones necesitan implementación. El resto del código ya está listo.
+
+## 🎯 Desafíos Principales
+
+1. **Concurrencia**: Manejar múltiples reservas simultáneas sin condiciones de carrera
+2. **Zonas Horarias**: Convertir fechas UTC a zona horaria del hotel
+3. **Códigos Hash Únicos**: Generar códigos de 8 caracteres hexadecimales únicos
+4. **Semilla**: Implementar generación de semilla única (actualmente en 0)
 
 ## 🌍 Zonas Horarias Soportadas
 
@@ -64,6 +72,7 @@ El sistema incluye:
 - 3 hoteles en diferentes zonas horarias
 - 4 habitaciones con precios diferentes
 - Datos de prueba pre-cargados
+- Semilla inicializada en 0 (debe ser implementada)
 
 ## 🔧 Dependencias
 
@@ -78,6 +87,9 @@ El sistema incluye:
 - Convierte fechas a zona horaria del hotel con `time.LoadLocation()`
 - Maneja errores de concurrencia apropiadamente
 - Verifica conflictos de fechas antes de crear reservas
+- **Semilla**: Actualmente está en 0, necesitas implementar una generación única
+- Usa `crypto/sha256` para códigos hash únicos
+- Combina guestName + checkIn + rs.seed para el hash
 
 ## 📚 Cómo Usar Este Repositorio
 
@@ -95,10 +107,10 @@ El sistema incluye:
 
 ## 🎯 Criterios de Evaluación
 
-- **Funcionalidad (40%)**: Implementación correcta de todas las funciones
-- **Concurrencia (30%)**: Uso correcto de mutexes y prevención de condiciones de carrera
-- **Zonas Horarias (20%)**: Conversión correcta de fechas y cálculos
-- **Código Limpio (10%)**: Código legible y manejo de errores
+- **CreateReservation (60%)**: Concurrencia, zonas horarias y lógica de reservas
+- **generateReservationCodeHash (30%)**: Códigos hash únicos con semilla
+- **Generación de Semilla (10%)**: Implementar semilla única (actualmente en 0)
+- **Código Limpio (Bonus)**: Código legible y manejo de errores
 
 ---
 
